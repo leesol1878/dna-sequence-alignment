@@ -1,3 +1,6 @@
+
+import csv
+
 from scoring import MATCH, MISMATCH, GAP
 from dataset import read_fasta
 
@@ -104,6 +107,7 @@ if __name__ == "__main__":
     sequences = read_fasta("data/crops_dna_sequence.fasta")
 
     names = list(sequences.keys())
+    results = []
 
     for i in range(len(names)):
         for j in range(i + 1, len(names)):
@@ -121,6 +125,12 @@ if __name__ == "__main__":
                 sequence1, sequence2, matrix
             )
 
+            # Verify the reconstructed alignment
+            assert len(aligned1) == len(aligned2)
+
+            assert aligned1.replace("-", "") == sequence1
+            assert aligned2.replace("-", "") == sequence2
+
             # Get the final alignment score
             score = matrix[-1][-1]
 
@@ -129,9 +139,57 @@ if __name__ == "__main__":
                 calculate_statistics(aligned1, aligned2)
             )
 
+            # Verify the alignment score
+            calculated_score = (
+                matches * MATCH
+                + mismatches * MISMATCH
+                + gaps * GAP
+            )
+
+            assert calculated_score == score
+
+            # Display the alignment for the selected pair
+            if name1 == "Teff_Kuncho" and name2 == "Teff_new_species":
+                print("\n--- Detailed Alignment ---")
+                print(name1 + ":")
+                print(aligned1)
+                print("     " + markers)
+                print(name2 + ":")
+                print(aligned2)
+
+            # Store the comparison results
+            results.append({
+                "Sequence 1": name1,
+                "Sequence 2": name2,
+                "Alignment Score": score,
+                "Matches": matches,
+                "Mismatches": mismatches,
+                "Gaps": gaps,
+                "Percentage Identity": round(identity, 2)
+            })
+
             print(f"\n{name1} vs {name2}")
             print("Alignment score:", score)
             print("Number of matches:", matches)
             print("Number of mismatches:", mismatches)
             print("Number of gaps:", gaps)
             print(f"Percentage identity: {identity:.2f}%")
+
+    # Save all comparison results to a CSV file
+    with open("alignment_results.csv", "w", newline="") as file:
+        fieldnames = [
+            "Sequence 1",
+            "Sequence 2",
+            "Alignment Score",
+            "Matches",
+            "Mismatches",
+            "Gaps",
+            "Percentage Identity"
+        ]
+
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+
+        writer.writeheader()
+        writer.writerows(results)
+
+    print("\nAll comparison results saved to alignment_results.csv")
